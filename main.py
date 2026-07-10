@@ -20,7 +20,7 @@ motor_b_bwd = Pin(8, Pin.OUT)
 # Motor C - Front Left
 en_c = PWM(Pin(16))
 motor_c_fwd = Pin(18, Pin.OUT)
-motor_c_bwd = Pin(17, Pin.OUT)
+motor_c_bwd = Pin(22, Pin.OUT)
 
 # Motor D - Back Left
 en_d = PWM(Pin(11))
