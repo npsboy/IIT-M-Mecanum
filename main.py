@@ -1,3 +1,9 @@
+"""
+Firmware that runs ON the Pico WH itself (flash via Thonny/rshell as main.py).
+Not executed on this PC -- kept here so the robot's control logic is
+version-controlled alongside human_tracker.py, which talks to it over HTTP.
+"""
+
 import network
 import socket
 import select
@@ -62,68 +68,68 @@ def stop_all():
     en_c.duty_u16(0)
     en_d.duty_u16(0)
 
-def move_forward():
-    motor_a(forward=True)
-    motor_b(forward=True)
-    motor_c(forward=True)
-    motor_d(forward=True)
+def move_forward(speed=65535):
+    motor_a(speed=speed, forward=True)
+    motor_b(speed=speed, forward=True)
+    motor_c(speed=speed, forward=True)
+    motor_d(speed=speed, forward=True)
 
-def move_backward():
-    motor_a(forward=False)
-    motor_b(forward=False)
-    motor_c(forward=False)
-    motor_d(forward=False)
+def move_backward(speed=65535):
+    motor_a(speed=speed, forward=False)
+    motor_b(speed=speed, forward=False)
+    motor_c(speed=speed, forward=False)
+    motor_d(speed=speed, forward=False)
 
-def move_stop():
+def move_stop(speed=65535):
     stop_all()
 
-def move_right():
-    motor_a(forward=True)
-    motor_b(forward=False)
-    motor_c(forward=True)
-    motor_d(forward=False)
+def move_right(speed=65535):
+    motor_a(speed=speed, forward=True)
+    motor_b(speed=speed, forward=False)
+    motor_c(speed=speed, forward=True)
+    motor_d(speed=speed, forward=False)
 
-def move_left():
-    motor_a(forward=False)
-    motor_b(forward=True)
-    motor_c(forward=False)
-    motor_d(forward=True)
+def move_left(speed=65535):
+    motor_a(speed=speed, forward=False)
+    motor_b(speed=speed, forward=True)
+    motor_c(speed=speed, forward=False)
+    motor_d(speed=speed, forward=True)
 
-def strafe_left():
-    motor_a(forward=True)
-    motor_b(forward=False)
-    motor_c(forward=False)
-    motor_d(forward=True)
+def strafe_left(speed=65535):
+    motor_a(speed=speed, forward=True)
+    motor_b(speed=speed, forward=False)
+    motor_c(speed=speed, forward=False)
+    motor_d(speed=speed, forward=True)
 
-def strafe_right():
-    motor_a(forward=False)
-    motor_b(forward=True)
-    motor_c(forward=True)
-    motor_d(forward=False)
+def strafe_right(speed=65535):
+    motor_a(speed=speed, forward=False)
+    motor_b(speed=speed, forward=True)
+    motor_c(speed=speed, forward=True)
+    motor_d(speed=speed, forward=False)
 
-def forward_left_diagonal():
-    motor_a(forward=True)
+def forward_left_diagonal(speed=65535):
+    motor_a(speed=speed, forward=True)
     en_b.duty_u16(0)
     en_c.duty_u16(0)
-    motor_d(forward=True)
+    motor_d(speed=speed, forward=True)
 
-def forward_right_diagonal():
+def forward_right_diagonal(speed=65535):
     en_a.duty_u16(0)
-    motor_b(forward=True)
-    motor_c(forward=True)
+    motor_b(speed=speed, forward=True)
+    motor_c(speed=speed, forward=True)
     en_d.duty_u16(0)
 
-def backward_left_diagonal():
+def backward_left_diagonal(speed=65535):
     en_a.duty_u16(0)
-    motor_b(forward=False)
-    motor_c(forward=False)
+    motor_b(speed=speed, forward=False)
+    motor_c(speed=speed, forward=False)
     en_d.duty_u16(0)
 
-def backward_right_diagonal():
-    motor_a(forward=False)
+def backward_right_diagonal(speed=65535):
+    motor_a(speed=speed, forward=False)
     en_b.duty_u16(0)
     en_c.duty_u16(0)
-    motor_d(forward=False)
+    motor_d(speed=speed, forward=False)
 
 move_stop()
 
@@ -432,12 +438,20 @@ try:
 
             path, _, query = path.partition('?')
             seq = None
+            speed = 65535
             for kv in query.split('&'):
                 if kv.startswith('seq='):
                     try:
                         seq = int(kv[4:])
                     except ValueError:
                         seq = None
+                elif kv.startswith('speed='):
+                    try:
+                        # Clamp to duty_u16's valid range -- a bad/missing value
+                        # must not crash the request handler mid-motion.
+                        speed = max(0, min(65535, int(kv[6:])))
+                    except ValueError:
+                        speed = 65535
 
             # A request that arrives with a seq at or below one we've already
             # acted on is a straggler that got delayed behind a newer command
@@ -450,7 +464,7 @@ try:
                 conn.send(NO_CONTENT)
             elif path in MOTIONS:
                 motion, state = MOTIONS[path]
-                motion()
+                motion(speed)
                 last_cmd_ms = time.ticks_ms()
                 motors_active = True
                 conn.send(NO_CONTENT)
